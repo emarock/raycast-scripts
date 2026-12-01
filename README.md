@@ -1,0 +1,40 @@
+# Raycast Scripts
+
+Personal macOS [Raycast Script Commands](https://github.com/raycast/script-commands) for window switching, keep-awake, and split-tunnel VPN management.
+
+## Scripts
+
+### Windows (App Exposé)
+Activates the app (switching Spaces if needed) and opens macOS App Exposé for all its windows, or opens/launches the app if it has no windows. All scripts share [`lib/show-app-windows.applescript`](lib/show-app-windows.applescript).
+
+| Script | Raycast Title | Target App |
+| --- | --- | --- |
+| `agy-ide-windows.sh` | Antigravity IDE All Windows | Antigravity IDE |
+| `chrome-windows.sh` | Chrome All Windows | Google Chrome |
+| `iterm2-windows.sh` | iTerm2 All Windows | iTerm2 |
+| `outlook-windows.sh` | Outlook All Windows | Microsoft Outlook |
+| `teams-windows.sh` | Teams All Windows | Microsoft Teams |
+| `whatsapp-windows.sh` | WhatsApp All Windows | WhatsApp |
+
+### Utilities
+- **`keep-awake.sh`** (*Keep Awake*) — Toggles a menu bar ☕ utility that prevents macOS idle/display sleep and periodically jiggles the mouse cursor via `cliclick` to keep chat/corporate apps active.
+  - Optional arguments: `Iterations` (default `60`) and `Interval sec` (default `60`).
+  - Clicking the ☕ icon shows a live countdown (updated once per second only while the menu is expanded) and a **Stop Keep Awake** action. Running the command again also stops it.
+
+### Network
+- **`vpn-connect.sh`** (*VPN Connect (FiberCop)*) — Starts the `FiberCop (No Proxy)` VPN, waits for PingID approval, restores the local IPv4 default gateway, and applies split-tunnel routes over the VPN `utun` interface (prompts for admin privileges).
+- **`vpn-disconnect.sh`** (*VPN Disconnect (FiberCop)*) — Stops the VPN and waits for it to disconnect.
+
+## Setup
+
+1. In Raycast: **Settings → Extensions → Script Commands → Add Directories** and select this folder.
+2. Grant **Accessibility** permission to Raycast (**System Settings → Privacy & Security → Accessibility**) — required for window Exposé and `cliclick`.
+3. Install `cliclick` for `keep-awake.sh`:
+   ```bash
+   brew install cliclick
+   ```
+4. Optionally assign hotkeys to individual scripts in Raycast's **Script Commands** settings.
+
+## Adding Another App Exposé Script
+
+Copy any `*-windows.sh` file, make it executable (`chmod +x`), update `@raycast.title`, and pass `"<App / Dock Name>"` and `"<System Events Process Name>"` to `lib/show-app-windows.applescript`.
