@@ -14,11 +14,16 @@
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 PIDFILE="/tmp/raycast-keep-awake.pid"
 
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    kill "$(cat "$PIDFILE")" 2>/dev/null
+if [ -f "$PIDFILE" ]; then
+    PID=$(cat "$PIDFILE")
+    if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null \
+        && ps -p "$PID" -o comm= 2>/dev/null | grep -q "swift"; then
+        kill "$PID" 2>/dev/null
+        rm -f "$PIDFILE"
+        echo "Keep Awake stopped 🛑"
+        exit 0
+    fi
     rm -f "$PIDFILE"
-    echo "Keep Awake stopped 🛑"
-    exit 0
 fi
 
 if ! command -v cliclick &>/dev/null; then
@@ -29,20 +34,31 @@ fi
 n=${1:-60}
 t=${2:-60}
 
-swift - "$n" "$t" >/dev/null 2>&1 << 'EOF' &
+if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || ! [[ "$t" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: iterations and interval must be positive integers"
+    exit 1
+fi
+
+swift - "$n" "$t" "$PIDFILE" >/dev/null 2>&1 << 'EOF' &
 import Cocoa
 
 let iterations = Int(CommandLine.arguments[1]) ?? 60
 let interval = TimeInterval(CommandLine.arguments[2]) ?? 60.0
+let pidFile = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : nil
 
 class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var statusMenuItem: NSMenuItem!
     var countdownTimer: Timer?
+    var activity: NSObjectProtocol?
     var count = 0
     var endDate: Date!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled],
+            reason: "Keep Awake"
+        )
         endDate = Date().addingTimeInterval(Double(iterations) * interval)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -65,6 +81,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         RunLoop.main.add(jiggleTimer, forMode: .common)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        if let activity = activity {
+            ProcessInfo.processInfo.endActivity(activity)
+        }
+        if let pidFile = pidFile,
+           let content = try? String(contentsOfFile: pidFile, encoding: .utf8),
+           content.trimmingCharacters(in: .whitespacesAndNewlines) == "\(ProcessInfo.processInfo.processIdentifier)" {
+            try? FileManager.default.removeItem(atPath: pidFile)
+        }
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         updateCountdown()
         countdownTimer?.invalidate()
@@ -82,9 +109,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func updateCountdown() {
         let remaining = max(0, Int(endDate.timeIntervalSinceNow.rounded()))
-        let mins = remaining / 60
+        let hours = remaining / 3600
+        let mins = (remaining % 3600) / 60
         let secs = remaining % 60
-        statusMenuItem.title = String(format: "Remaining: %02d:%02d (%d/%d)", mins, secs, count, iterations)
+        let timeStr = hours > 0
+            ? String(format: "%d:%02d:%02d", hours, mins, secs)
+            : String(format: "%02d:%02d", mins, secs)
+        statusMenuItem.title = String(format: "Remaining: %@ (%d/%d)", timeStr, count, iterations)
     }
 
     func jiggle() {
@@ -97,10 +128,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let dx = Int.random(in: -50...50)
         let dy = Int.random(in: -50...50)
-        let sx = dx < 0 ? "\(dx)" : "+\(dx)"
-        let sy = dy < 0 ? "\(dy)" : "+\(dy)"
-        let rx = -dx < 0 ? "\(-dx)" : "+\(-dx)"
-        let ry = -dy < 0 ? "\(-dy)" : "+\(-dy)"
+        let sx = String(format: "%+d", dx)
+        let sy = String(format: "%+d", dy)
+        let rx = String(format: "%+d", -dx)
+        let ry = String(format: "%+d", -dy)
 
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -112,6 +143,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 }
+
+signal(SIGTERM, SIG_IGN)
+let sigtermSource = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+sigtermSource.setEventHandler {
+    NSApp.terminate(nil)
+}
+sigtermSource.resume()
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
