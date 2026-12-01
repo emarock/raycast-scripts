@@ -35,9 +35,10 @@ import Cocoa
 let iterations = Int(CommandLine.arguments[1]) ?? 60
 let interval = TimeInterval(CommandLine.arguments[2]) ?? 60.0
 
-class AppDelegate: NSObject, NSApplicationDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var statusMenuItem: NSMenuItem!
+    var countdownTimer: Timer?
     var count = 0
     var endDate: Date!
 
@@ -48,6 +49,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.title = "☕"
 
         let menu = NSMenu()
+        menu.delegate = self
         statusMenuItem = NSMenuItem(title: "Starting...", action: nil, keyEquivalent: "")
         menu.addItem(statusMenuItem)
         menu.addItem(NSMenuItem.separator())
@@ -57,12 +59,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         updateCountdown()
         jiggle()
 
-        Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+        let jiggleTimer = Timer(timeInterval: interval, repeats: true) { _ in
             self.jiggle()
         }
-        Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+        RunLoop.main.add(jiggleTimer, forMode: .common)
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        updateCountdown()
+        countdownTimer?.invalidate()
+        let timer = Timer(timeInterval: 1.0, repeats: true) { _ in
             self.updateCountdown()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        countdownTimer = timer
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
     }
 
     func updateCountdown() {
