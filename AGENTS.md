@@ -13,7 +13,12 @@ Instructions and macOS-specific invariants for AI agents working in this reposit
 ## Script-Specific Invariants (Hard-Won Gotchas)
 
 ### Window Exposé (`*-windows.sh` + `lib/show-app-windows.applescript`)
-- **Spaces invariant:** `System Events` (`count of windows`) only counts windows on the **current Space**. Always `activate` the app *before* counting windows (with a short delay and a fallback re-check if `0` during Space transitions); counting before `activate` breaks cross-Space Exposé.
+- **Cross-Space & minimized window counting:** `System Events` (`count of windows`) only counts windows on the **current Space**. Instead, `countAppWindows` counts `AXIdentifier = "makeKeyAndOrderFront:"` items at the bottom of the app's `Window` menu (stopping early at `_removeWindowFromStageManagerSet:` or the separator above the window list). This accurately counts all windows across Spaces and minimized windows without activating/switching Spaces first. Keep the `activate` + `count of windows` fallback only when an app has no standard `Window` menu.
+- **Exposé state & transitions:**
+  - `process "WindowManager"` exposes `AXIdentifier = "appexpose.display"` while App Exposé is active (vs. `"sm.space"` when idle).
+  - For **>1 windows**, calling Dock `AXShowExpose` directly (unhiding first if hidden) opens Exposé across Spaces, smoothly morphs Exposé A → Exposé B, and natively toggles Exposé off when re-triggered on the same app.
+  - For **0 or 1 window** (or launching a non-running app), `activate` alone does **not** dismiss an active Exposé, and `AXPress` during Exposé only dismisses it without switching apps. Always dismiss Exposé via `key code 53` first, wait for `appexpose.display` to clear + a settle delay (`0.45s`) for macOS's Exposé exit/Space-switch cooldown, then trigger Dock `AXPress` (with a `frontmost` + current-Space `count of windows > 0` verification retry in case WindowServer suppressed the cross-Space swoosh).
+  - Always end `on run` with an explicit `return` so `@raycast.mode silent` scripts produce no stdout toast.
 - **App / Process / Dock name mismatches:** Before adding a new app script, always inspect:
   - `/Applications/<App>.app/Contents/Info.plist` (`CFBundleName`, `CFBundleDisplayName`, `CFBundleExecutable`, `CFBundleIdentifier`)
   - `System Events` process `name` & `displayed name`

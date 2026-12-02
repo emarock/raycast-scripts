@@ -5,7 +5,10 @@ Personal macOS [Raycast Script Commands](https://github.com/raycast/script-comma
 ## Scripts
 
 ### Windows (App Exposé)
-Activates the app (switching Spaces if needed) and opens macOS App Exposé for all its windows, or opens/launches the app if it has no windows. All scripts share [`lib/show-app-windows.applescript`](lib/show-app-windows.applescript).
+Smart app/window switcher shared across all `*-windows.sh` scripts via [`lib/show-app-windows.applescript`](lib/show-app-windows.applescript):
+- **Not running:** Launches and focuses the app (dismissing Exposé first if open).
+- **1 window (or 0 windows):** Focuses/unminimizes the window directly across Spaces (or reopens one if 0), cleanly exiting Exposé if currently active.
+- **Multiple windows (across Spaces or minimized):** Opens macOS App Exposé for all of the app's windows, transitions directly between apps in Exposé, and dismisses Exposé when triggered again for the same app.
 
 | Script | Raycast Title | Target App |
 | --- | --- | --- |
