@@ -39,6 +39,12 @@ Instructions and macOS-specific invariants for AI agents working in this reposit
 - Never hardcode `en0` or replace the default route with `-interface en0` when an IPv4 gateway is available; detect the gateway dynamically via `netstat -rn -f inet` and use `route -n delete default; route -n add default <gw>`.
 - Keep route updates idempotent (`route -n add ... || route -n change ...`), pass `-n` to avoid DNS stalls, and validate `$IFC` / `$DEFAULT_GW` before invoking `osascript ... with administrator privileges`.
 
+### netOS (`netos.sh` + `lib/netos-menubar.swift`)
+- **Launch via `swift -` stdin:** Run `lib/netos-menubar.swift` through `swift - ... < "$MENUBAR_SWIFT"` (do not compile to a cached binary) so its process identity remains `swift-frontend`, matching `keep-awake.sh` and preventing macOS `MenuBarAgent` notch overflow.
+- **No background polling & PID hygiene:** Query `pm2 jlist` asynchronously in `menuWillOpen` (zero wakeups while closed), slice from first `[` to last `]` to ignore PM2 banners, and maintain `/tmp/raycast-netos-menubar.pid` separately from `/tmp/raycast-keep-awake.pid` with process-name verification before `kill`.
+- **PATH for Raycast & PM2:** Export `/opt/homebrew/bin:/usr/local/bin` in both `netos.sh` and `lib/netos-menubar.swift` so PM2 daemons spawned from Raycast can resolve `node`/`npm`.
+- **Menu bar lifecycle:** Pass `NETOS_FROM_MENUBAR=1` when `lib/netos-menubar.swift` invokes `netos.sh` so `Stop netOS` stops PM2 before terminating itself cleanly (exiting the 🌐 icon when services stop).
+
 ## Verification
 
 Before finishing edits, run the applicable checks:
@@ -46,3 +52,4 @@ Before finishing edits, run the applicable checks:
 - Permissions: ensure top-level `*.sh` are `+x` and `lib/*` are `-x`
 - AppleScript: `tmp=$(mktemp).scpt && osacompile -o "$tmp" lib/show-app-windows.applescript && rm -f "$tmp"`
 - Embedded Swift in `keep-awake.sh`: `sed -n "/^swift - /,/^EOF$/p" keep-awake.sh | sed '1d;$d' | swiftc -typecheck -`
+- Swift helper in `lib/netos-menubar.swift`: `swiftc -typecheck lib/netos-menubar.swift`

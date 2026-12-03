@@ -1,6 +1,6 @@
 # Raycast Scripts
 
-Personal macOS [Raycast Script Commands](https://github.com/raycast/script-commands) for window switching, keep-awake, and split-tunnel VPN management.
+Personal macOS [Raycast Script Commands](https://github.com/raycast/script-commands) for window switching, keep-awake, split-tunnel VPN management, and netOS runtime control.
 
 ## Scripts
 
@@ -27,6 +27,17 @@ Smart app/window switcher shared across all `*-windows.sh` scripts via [`lib/sho
 ### Network
 - **`vpn-connect.sh`** (*VPN Connect (FiberCop)*) — Starts the `FiberCop (No Proxy)` VPN, waits for PingID approval, restores the local IPv4 default gateway, and applies split-tunnel routes over the VPN `utun` interface (prompts for admin privileges).
 - **`vpn-disconnect.sh`** (*VPN Disconnect (FiberCop)*) — Stops the VPN and waits for it to disconnect.
+
+### netOS
+- **`netos.sh`** (*netOS*) + [`lib/netos-menubar.swift`](lib/netos-menubar.swift) — Controls the local PM2 runtime (`netos-api` and `netos-x`) at `~/Hacks/git/netos` with an optional dropdown action and a 🌐 menu bar controller:
+  - **Default (blank) / `Start / Open`:** Starts the PM2 services if offline, opens/focuses the browser tab, and launches the 🌐 menu bar icon.
+  - **`Stop`:** Cleanly stops and removes both PM2 processes and closes the 🌐 menu bar icon.
+  - **`Restart`:** Restarts both PM2 services (or starts them if stopped).
+  - **`Update`:** Runs `npm run update` (safe `--ff-only` pull on `dev`, `npm install`, and auto-restart if online) and shows a concise summary toast.
+  - **`Status`:** Reports live PM2 health (`running`, `degraded`, or `stopped`).
+  - **`Open Browser`:** Focuses an existing browser tab or opens the frontend URL.
+  - **`Logs (iTerm2)`:** Opens a new iTerm2 tab streaming `npm run logs`.
+  - Clicking 🌐 refreshes live service status/uptime on open (zero background polling) and offers **Open in Browser**, **Restart Services**, **View Logs (iTerm2)**, and **Stop netOS**.
 
 ## Setup
 
